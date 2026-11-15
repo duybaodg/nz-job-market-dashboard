@@ -85,10 +85,15 @@ public sealed class SalaryAuditService(
                 ? []
                 : await dbContext.RawJobPages
                     .Where(page => urls.Contains(page.Url))
+                    // Round 25 (P1): materialise both converted columns
+                    // separately, then pick the fallback in memory. A SQL
+                    // COALESCE over two bytea columns would lose the string
+                    // value converter.
                     .Select(page => new
                     {
                         page.Url,
-                        Text = page.Markdown ?? page.RawHtml,
+                        page.Markdown,
+                        page.RawHtml,
                         page.CrawledAt
                     })
                     .ToListAsync(cancellationToken);
@@ -114,7 +119,8 @@ public sealed class SalaryAuditService(
                 pageByUrl.TryGetValue(job.Url, out var page);
                 var context = string.Join(
                     "\n",
-                    new[] { job.DescriptionText, page?.Text }.Where(value => !string.IsNullOrWhiteSpace(value)));
+                    new[] { job.DescriptionText, page?.Markdown ?? page?.RawHtml }
+                        .Where(value => !string.IsNullOrWhiteSpace(value)));
 
                 // 1. A bare "NNk"/"NN000" salary text that is really page chrome.
                 //    The parser has already dropped an implausible bound, so read the

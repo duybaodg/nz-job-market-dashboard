@@ -1,5 +1,6 @@
 using Application.Common;
 using Domain.Entities;
+using Infrastructure.Persistence.Conversions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Persistence;
@@ -23,6 +24,9 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     public DbSet<DuplicateGroup> DuplicateGroups => Set<DuplicateGroup>();
     public DbSet<DuplicateReviewCandidate> DuplicateReviewCandidates => Set<DuplicateReviewCandidate>();
     public DbSet<DeduplicationRun> DeduplicationRuns => Set<DeduplicationRun>();
+
+    /// <inheritdoc />
+    public void ClearChangeTracker() => ChangeTracker.Clear();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -125,9 +129,24 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
             entity.Property(page => page.Id).HasColumnName("id");
             entity.Property(page => page.Source).HasColumnName("source").IsRequired();
             entity.Property(page => page.Url).HasColumnName("url").IsRequired();
-            entity.Property(page => page.RawHtml).HasColumnName("raw_html");
-            entity.Property(page => page.Markdown).HasColumnName("markdown");
+            // Round 25 (P1): both large text columns are gzip bytea on disk.
+            // The entity properties stay strings; the converters apply the
+            // codec and leave every consumer unaware of the storage change.
+            entity.Property(page => page.RawHtml)
+                .HasColumnName("raw_html")
+                .HasColumnType("bytea")
+                .HasConversion<RawHtmlGzipConverter>();
+            entity.Property(page => page.Markdown)
+                .HasColumnName("markdown")
+                .HasColumnType("bytea")
+                .HasConversion<MarkdownGzipConverter>();
             entity.Property(page => page.RawJson).HasColumnName("raw_json").HasColumnType("jsonb");
+            entity.Property(page => page.RawHtmlCompressed)
+                .HasColumnName("raw_html_compressed")
+                .HasDefaultValue(false);
+            entity.Property(page => page.MarkdownCompressed)
+                .HasColumnName("markdown_compressed")
+                .HasDefaultValue(false);
             entity.Property(page => page.CrawledAt).HasColumnName("crawled_at");
             entity.Property(page => page.CrawlRunId).HasColumnName("crawl_run_id");
             entity.HasIndex(page => page.CrawledAt);

@@ -24,6 +24,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IAiFieldEnrichmentService, AiFieldEnrichmentService>();
         services.AddScoped<ICoverageService, CoverageService>();
         services.AddScoped<ICrawlDataRetentionService, CrawlDataRetentionService>();
+        services.AddScoped<IRawPageCompressionService, RawPageCompressionService>();
         services.AddScoped<IJobContentValidator, JobContentValidator>();
         services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddScoped<IQualitySummaryService, QualitySummaryService>();

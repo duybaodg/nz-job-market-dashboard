@@ -23,6 +23,10 @@ using (var scope = host.Services.CreateScope())
         scope.ServiceProvider.GetRequiredService<ISourceRegistrySynchronizer>(),
         scope.ServiceProvider.GetRequiredService<IRegistryEventRecorder>(),
         CancellationToken.None);
+    // Round 25 (P1): gzip the raw-page text columns the migration converted
+    // in bounded batches. Idempotent; a second run performs no updates.
+    await scope.ServiceProvider.GetRequiredService<IRawPageCompressionService>()
+        .RunAsync(CancellationToken.None);
     // One-off repair: remove junk left by older worker versions and
     // re-normalise regions with the Phase-2 mapping. Idempotent.
     await scope.ServiceProvider.GetRequiredService<IJobQualityGuard>().RunAsync(CancellationToken.None);

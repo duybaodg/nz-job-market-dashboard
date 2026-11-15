@@ -120,6 +120,10 @@ public sealed class CrawlerOrchestrationService(
                     Url = rawPage.Url,
                     RawHtml = rawPage.RawHtml,
                     Markdown = rawPage.Markdown,
+                    // Round 25 (P1): the write path always stores gzip bytes;
+                    // the flags tell the startup backfill these rows are done.
+                    RawHtmlCompressed = rawPage.RawHtml is not null,
+                    MarkdownCompressed = rawPage.Markdown is not null,
                     RawJson = rawPage.RawJson,
                     CrawledAt = rawPage.CrawledAt,
                     CrawlRunId = crawlRun.Id

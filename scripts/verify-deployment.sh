@@ -693,6 +693,29 @@ else
 fi
 rm -rf "$metric_tmp"
 
+printf '%-28s ' "raw page storage"
+# Round 25 (P1): raw pages must be gzip-compressed and the table must stay
+# below the 600 MB bound. Skip only when this host cannot reach the compose
+# postgres service (the HTTP checks above still run against $BASE_URL).
+raw_stats=$(docker compose exec -T postgres psql -U postgres -d nz_job_market -tAc \
+  "SELECT pg_total_relation_size('raw_job_pages')::bigint || '|' ||
+          count(*) FILTER (WHERE (raw_html IS NOT NULL AND substring(raw_html FROM 1 FOR 2) <> '\\x1f8b'::bytea)
+                              OR (markdown IS NOT NULL AND substring(markdown FROM 1 FOR 2) <> '\\x1f8b'::bytea))
+   FROM raw_job_pages;" 2>/dev/null || true)
+if [[ -z "$raw_stats" ]]; then
+  echo "SKIP (compose postgres not reachable from this host)"
+else
+  raw_bytes=${raw_stats%%|*}
+  legacy_rows=${raw_stats##*|}
+  raw_mb=$((raw_bytes / 1024 / 1024))
+  if (( raw_bytes < 600 * 1024 * 1024 && legacy_rows == 0 )); then
+    echo "OK (${raw_mb} MB, 0 legacy uncompressed rows; bound 600 MB)"
+  else
+    echo "FAIL (${raw_mb} MB, ${legacy_rows} legacy uncompressed rows; bound 600 MB / 0)"
+    fail=1
+  fi
+fi
+
 echo
 if [[ "$fail" -ne 0 ]]; then
   echo "Some checks failed. If sources are missing, the worker may still be on its first pass."
