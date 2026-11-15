@@ -21,12 +21,28 @@ public static class DatabaseStartup
         IRegistryEventRecorder registryEventRecorder,
         CancellationToken cancellationToken)
     {
+        // A schema migration can rewrite a multi-gigabyte table (Round 25
+        // converts raw_job_pages.raw_html/markdown from text to bytea). The
+        // provider's default 30-second command timeout aborts that rewrite and
+        // rolls the whole migration back, so give startup work a generous
+        // bound and restore the configured value afterwards.
+        var previousCommandTimeout = dbContext.Database.GetCommandTimeout();
+        dbContext.Database.SetCommandTimeout(TimeSpan.FromMinutes(30));
+
         if (!dbContext.Database.IsNpgsql())
         {
             // Unit-test / non-Postgres provider: nothing to serialise.
-            await dbContext.Database.MigrateAsync(cancellationToken);
-            await synchronizer.SyncAsync(cancellationToken);
-            await registryEventRecorder.RecordAsync(cancellationToken);
+            try
+            {
+                await dbContext.Database.MigrateAsync(cancellationToken);
+                await synchronizer.SyncAsync(cancellationToken);
+                await registryEventRecorder.RecordAsync(cancellationToken);
+            }
+            finally
+            {
+                dbContext.Database.SetCommandTimeout(previousCommandTimeout);
+            }
+
             return;
         }
 
@@ -61,6 +77,7 @@ public static class DatabaseStartup
             }
 
             await dbContext.Database.CloseConnectionAsync();
+            dbContext.Database.SetCommandTimeout(previousCommandTimeout);
         }
     }
 }
