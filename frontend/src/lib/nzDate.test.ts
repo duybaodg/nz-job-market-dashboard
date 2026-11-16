@@ -41,6 +41,7 @@ describe('Pacific/Auckland calendar days', () => {
     expect(isDiscoveredToday('2026-11-15T13:30:00Z', now)).toBe(true)
     expect(isDiscoveredToday('2026-11-15T10:30:00Z', now)).toBe(false)
     expect(isDiscoveredToday(null, now)).toBe(false)
+    expect(isDiscoveredToday('not-a-date', now)).toBe(false)
   })
 
   it('offers today plus the previous 20 days and rejects older URLs', () => {

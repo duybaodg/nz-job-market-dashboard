@@ -70,7 +70,9 @@ export function isWithinNzDay(value: string | null | undefined, dateKey: string)
 /** The badge rule: first seen by us on the current NZ calendar day. */
 export function isDiscoveredToday(value: string | null | undefined, now: number = Date.now()): boolean {
   if (!value) return false
-  return nzDateKey(value) === nzDateKey(now)
+  const instant = new Date(value)
+  if (Number.isNaN(instant.getTime())) return false
+  return nzDateKey(instant) === nzDateKey(now)
 }
 
 /** Human label for a date key; UTC avoids shifting the key to another day. */
