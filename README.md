@@ -9,8 +9,9 @@ Analytics dashboard for New Zealand job-market trends using live, normalized job
 - Daily listing snapshots retained for historical trends (comparable-period analytics fill in as history accumulates)
 - Raw crawl pages are gzip-compressed in `raw_job_pages` (Round 25: 3.6 GB to ~0.5 GB) and the irreplaceable history/review tables have a weekly, restore-tested backup
 - Find jobs has a **Discovered on (NZ)** day filter (today + the last 20 retained days), a one-click Discovered today chip, and a **New** badge on cards first seen today in Pacific/Auckland
+- Market trends has a **New jobs per day** card: the last 14 Pacific/Auckland days of crawler first-seen counts (today labelled "so far"), with each day linking to the matching Discovered on filter
 - Health monitoring: `/health` dashboard + Telegram alerts on state changes
-- 667 .NET tests, 256 Python tests, 102 frontend tests; every dashboard figure contract-tested against the backend schema
+- 670 .NET tests, 256 Python tests, 106 frontend tests; every dashboard figure contract-tested against the backend schema
 
 ## Quick start (Docker, recommended)
 
@@ -317,7 +318,8 @@ the API cannot silently diverge:
   basis it used.
 - `GET /api/analytics/overview` returns the active cohort, posted-date coverage,
   salary median with sample/coverage/exclusion metadata, identifiable-employer
-  coverage and a fresh/stale/partial/unavailable data status.
+  coverage, a fresh/stale/partial/unavailable data status, and a 14-day
+  `dailyDiscovery` series (Pacific/Auckland days; today is flagged partial).
 - Advertised salary parsing keeps the raw text, currency and pay period
   (`salary_text`, `salary_currency`, `salary_period`) and flags questionable
   parses. Hourly/daily and non-NZD values are never annualised or mixed into the

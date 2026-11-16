@@ -645,6 +645,8 @@ if python3 - "$metric_tmp" <<'PY'
 import json
 import os
 import sys
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 base = sys.argv[1]
 for name in ("overview", "freshness", "top-skills", "jobs-by-region"):
@@ -680,11 +682,34 @@ if skills and max(skill["jobCount"] for skill in skills) > active:
 if regions and sum(region["jobCount"] for region in regions) > active:
     problems.append("region counts exceed activeListings")
 
+# Round 26: the overview must publish the 14-day daily discovery series, with
+# today's Pacific/Auckland entry marked partial. An absent series would blank
+# the "New jobs per day" card, so treat it as a deployment failure.
+daily = overview.get("dailyDiscovery")
+if not isinstance(daily, list) or len(daily) != 14:
+    problems.append("dailyDiscovery is missing or does not have 14 entries")
+else:
+    dates = [day.get("date") for day in daily]
+    nz_today = datetime.now(ZoneInfo("Pacific/Auckland")).date().isoformat()
+    if dates != sorted(dates):
+        problems.append("dailyDiscovery dates are not ascending")
+    if dates[-1] != nz_today:
+        problems.append("dailyDiscovery ends %s, not current NZ date %s" % (dates[-1], nz_today))
+    if daily[-1].get("isPartial") is not True:
+        problems.append("today's dailyDiscovery entry is not marked partial")
+    if any(day.get("isPartial") for day in daily[:-1]):
+        problems.append("a completed dailyDiscovery day is marked partial")
+    for day in daily:
+        if not isinstance(day.get("discovered"), int) or not isinstance(day.get("posted"), int):
+            problems.append("dailyDiscovery counts are not integers")
+            break
+
 if problems:
     print("FAIL (" + "; ".join(problems) + ")")
     raise SystemExit(1)
-print("OK (active=%d, salary coverage=%s%%, windows=2/7/15, top skills=%d, regions=%d, unique vacancies=%s)" % (
-    active, salary["coveragePercent"], len(skills), len(regions), overview["uniqueVacancies"]))
+print("OK (active=%d, salary coverage=%s%%, windows=2/7/15, top skills=%d, regions=%d, unique vacancies=%s, daily %s..%s partial=%s)" % (
+    active, salary["coveragePercent"], len(skills), len(regions), overview["uniqueVacancies"],
+    daily[0]["date"], daily[-1]["date"], daily[-1]["isPartial"]))
 PY
 then
   :
