@@ -127,6 +127,24 @@ export const overviewFixture: Overview = {
     label: 'Last 7 completed days to 2026-10-17 (NZ)',
     isPartial: false,
   },
+  // Round 26: 14 NZ days ending with the in-progress 17 Oct capture. The
+  // 5 Oct zero is deliberate: an empty day must render as zero, not disappear.
+  dailyDiscovery: [
+    { date: '2026-10-04', discovered: 21, posted: 18, isPartial: false },
+    { date: '2026-10-05', discovered: 0, posted: 4, isPartial: false },
+    { date: '2026-10-06', discovered: 33, posted: 22, isPartial: false },
+    { date: '2026-10-07', discovered: 18, posted: 25, isPartial: false },
+    { date: '2026-10-08', discovered: 14, posted: 19, isPartial: false },
+    { date: '2026-10-09', discovered: 41, posted: 31, isPartial: false },
+    { date: '2026-10-10', discovered: 9, posted: 12, isPartial: false },
+    { date: '2026-10-11', discovered: 2, posted: 8, isPartial: false },
+    { date: '2026-10-12', discovered: 27, posted: 26, isPartial: false },
+    { date: '2026-10-13', discovered: 30, posted: 29, isPartial: false },
+    { date: '2026-10-14', discovered: 16, posted: 24, isPartial: false },
+    { date: '2026-10-15', discovered: 24, posted: 27, isPartial: false },
+    { date: '2026-10-16', discovered: 19, posted: 21, isPartial: false },
+    { date: '2026-10-17', discovered: 12, posted: 5, isPartial: true },
+  ],
   uniqueVacancies: 432,
   deduplication: {
     active: true,

@@ -342,6 +342,15 @@ button.ranked-bar:hover, .ranked-bar.selected { background: #f0f7f5; }
 .ranked-bar-value strong { font-size: 13px; }
 .ranked-bar-value small { color: var(--muted); font-size: 11px; }
 
+/* Round 26: the daily-discovery card is a list of link rows, not buttons. */
+a.ranked-bar { text-decoration: none; }
+a.ranked-bar:hover { background: #f0f7f5; }
+.daily-discovery-panel { margin-bottom: 18px; }
+.daily-discovery-bars { margin-top: 2px; }
+.daily-discovery-today { min-width: max-content; margin-top: 0 !important; text-align: right; font-weight: 700; white-space: nowrap; }
+.daily-discovery-today a { color: var(--brand); font-size: 14px; font-weight: 800; text-decoration: none; }
+.daily-discovery-today a:hover { text-decoration: underline; }
+
 .trend-stack { display: grid; gap: 10px; }
 .constant-source-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .constant-source-grid > div { min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px; }

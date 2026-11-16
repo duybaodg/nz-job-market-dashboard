@@ -4,6 +4,7 @@ import { ArrowRight, Building2, CalendarPlus, Percent, WalletCards } from 'lucid
 import { FilterChips } from '../components/jobs/FilterChips'
 import { DataRoleExplorer } from '../components/explore/DataRoleExplorer'
 import { AppSidebar } from '../components/layout/AppSidebar'
+import { DailyDiscoveryCard } from '../components/dashboard/DailyDiscoveryCard'
 import { DataStatusBanner } from '../components/dashboard/DataStatusBanner'
 import { RankedBarList } from '../components/charts/RankedBarList'
 import { StatCard } from '../components/dashboard/StatCard'
@@ -436,6 +437,8 @@ export function MarketTrendsPage() {
             }
           />
         </section>
+
+        {overview ? <DailyDiscoveryCard points={overview.dailyDiscovery} /> : null}
 
         <section className="panel count-reconciliation" aria-label="Headline count definitions and as-of context">
           <div className="panel-header">

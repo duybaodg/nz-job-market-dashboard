@@ -131,6 +131,14 @@ export type DataStatus = {
   message: string
 }
 
+/** Round 26: one Pacific/Auckland day in the daily discovery series. */
+export type DailyDiscoveryPoint = {
+  date: string
+  discovered: number
+  posted: number
+  isPartial: boolean
+}
+
 export type Overview = {
   generatedAtUtc: string
   activeListings: number
@@ -144,6 +152,7 @@ export type Overview = {
   mostActiveRegion: string | null
   mostRequestedSkill: string | null
   interval: MetricInterval
+  dailyDiscovery: DailyDiscoveryPoint[]
   uniqueVacancies: number | null
   deduplication: DeduplicationSummary
   discoveryBasis: string

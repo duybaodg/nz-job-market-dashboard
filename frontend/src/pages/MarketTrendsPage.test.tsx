@@ -167,6 +167,22 @@ describe('MarketTrendsPage reporting period', () => {
     expect(await screen.findByText('Unique vacancies (all active listings, as of now)')).toBeInTheDocument()
   })
 
+  it('renders the 1-day discovery card and links a day to the discovered-on filter', async () => {
+    location.search = '?period=7'
+    getJobsMock.mockResolvedValue([jobFixture])
+    getOverviewMock.mockResolvedValue(overviewFixture)
+    getHistoryMock.mockResolvedValue(historyFixture)
+
+    renderPage()
+
+    expect(await screen.findByRole('heading', { name: 'New jobs per day' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Today \(17 Oct\): 12 new/ })).toHaveAttribute(
+      'href',
+      '/jobs?discoveredOn=2026-10-17',
+    )
+    expect(screen.getAllByRole('link', { name: /View jobs discovered on this day/ })).toHaveLength(14)
+  })
+
   it('requests filtered history and withholds a comparison snapshots cannot support', async () => {
     location.search = '?period=7&skill=Python'
     getJobsMock.mockResolvedValue([jobFixture])

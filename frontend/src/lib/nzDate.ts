@@ -93,6 +93,11 @@ function dayOptionLabel(dateKey: string): string {
   }).format(new Date(`${dateKey}T00:00:00Z`))
 }
 
+/** Compact day label for a date key (e.g. "16 Nov"), without shifting the key. */
+export function formatDiscoveredDayShort(dateKey: string): string {
+  return dayOptionLabel(dateKey)
+}
+
 export type DiscoveredDayOption = {
   value: string
   label: string

@@ -107,16 +107,22 @@ describe('API payload contract', () => {
       'uniqueVacancies', 'deduplication.listingsMerged', 'deduplication.groups',
       'deduplication.listingsInGroups', 'deduplication.status', 'deduplication.unavailableReason',
       'discoveryBasis',
+      'dailyDiscovery[0].date', 'dailyDiscovery[0].discovered',
+      'dailyDiscovery[0].posted', 'dailyDiscovery[0].isPartial',
     ])
     requireNonNull(overviewFixture, [
       'generatedAtUtc', 'interval.label', 'salary.currency', 'salary.payPeriod',
       'salary.basis', 'dataStatus.state', 'dataStatus.message',
       'employers.identifiableEmployers', 'uniqueVacancies', 'discoveryBasis',
+      'dailyDiscovery[0].date', 'dailyDiscovery[0].discovered',
+      'dailyDiscovery[0].posted', 'dailyDiscovery[0].isPartial',
     ])
     requireType(overviewFixture, 'activeListings', 'number')
     requireType(overviewFixture, 'newlyDiscovered.current', 'number')
     requireType(overviewFixture, 'salary.eligibleCount', 'number')
     requireType(overviewFixture, 'dataStatus.enabledSources', 'number')
+    expect(overviewFixture.dailyDiscovery).toHaveLength(14)
+    expect(overviewFixture.dailyDiscovery[13].isPartial).toBe(true)
   })
 
   it('Trends charts read the history and freshness window fields', () => {
