@@ -262,13 +262,19 @@ tbody tr:hover { background: #f8faf9; }
 .health-link { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; color: #29443f; background: #fff; font-weight: 800; font-size: 13px; text-decoration: none; }
 .health-link svg { width: 15px; height: 15px; }
 
-.primary-filters { grid-template-columns: 2fr repeat(4, minmax(130px, 1fr)); }
+.primary-filters { grid-template-columns: 2fr repeat(5, minmax(120px, 1fr)); }
 
 .results-panel { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); padding: 20px; margin-bottom: 18px; }
 .results-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
 .results-header h2 { font-size: 17px; }
 .export-control { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 280px; }
 .export-control small { font-size: 11px; text-align: right; line-height: 1.35; }
+.quick-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.quick-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #bfe0d6; border-radius: 999px; padding: 6px 11px; color: #155f58; background: #eef8f5; font-size: 12px; font-weight: 800; }
+.quick-chip:hover { border-color: #93b8b0; background: #e3f4ef; }
+.quick-chip.is-active { border-color: #155f58; color: #fff; background: #155f58; }
+.quick-chip svg { width: 14px; height: 14px; }
+.quick-filter-hint { color: var(--muted); font-size: 12px; }
 .filter-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .filter-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #bfe0d6; border-radius: 999px; padding: 5px 10px; color: #155f58; background: #eef8f5; font-size: 12px; font-weight: 700; }
 .filter-chip svg { width: 13px; height: 13px; }
@@ -281,6 +287,7 @@ tbody tr:hover { background: #f8faf9; }
 .job-card { border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: #fff; }
 .job-card-head { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .job-card-head h3 { margin: 0; font-size: 16px; }
+.job-new-badge { display: inline-flex; align-items: center; margin-left: 8px; border-radius: 999px; padding: 2px 8px; color: #155f58; background: #d9f2ea; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .04em; vertical-align: middle; }
 .job-card-head a { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 800; text-decoration: none; }
 .job-card-head a:hover { color: var(--brand); }
 .job-card-head a svg { width: 14px; height: 14px; opacity: .55; }

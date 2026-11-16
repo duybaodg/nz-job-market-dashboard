@@ -40,15 +40,17 @@ describe('job URL state', () => {
         experienceBand: '2-5 years',
         programmingLanguage: 'SQL',
         dataSubRole: 'data-engineer',
+        discoveredOn: '2026-11-16',
         status: 'all',
       },
       sort: 'salary-desc',
       page: 3,
     }
+    const now = new Date('2026-11-16T12:00:00Z').getTime()
 
     const query = serializeJobViewState(state)
-    expect(parseJobViewState(query)).toEqual(state)
-    expect(serializeJobViewState(parseJobViewState(query))).toBe(query)
+    expect(parseJobViewState(query, now)).toEqual(state)
+    expect(serializeJobViewState(parseJobViewState(query, now))).toBe(query)
   })
 
   it('drops defaults so a pristine view has no query string', () => {
@@ -64,6 +66,25 @@ describe('job URL state', () => {
     expect(parsed.page).toBe(1)
     expect(parsed.filters.days).toBe('')
     expect(parsed.filters.dataSubRole).toBe('')
+    expect(parsed.filters.discoveredOn).toBe('')
+  })
+
+  it('round-trips a discovered-on day and drops one outside the 21-day window', () => {
+    const now = new Date('2026-11-16T12:00:00Z').getTime()
+    const state = setJobFilter(defaultJobViewState, 'discoveredOn', '2026-11-15')
+
+    const query = serializeJobViewState(state)
+    expect(query).toContain('discoveredOn=2026-11-15')
+    expect(parseJobViewState(query, now).filters.discoveredOn).toBe('2026-11-15')
+    expect(serializeJobViewState(parseJobViewState(query, now))).toBe(query)
+
+    expect(parseJobViewState('?discoveredOn=2026-10-01', now).filters.discoveredOn).toBe('')
+    expect(parseJobViewState('?discoveredOn=not-a-date', now).filters.discoveredOn).toBe('')
+    expect(jobFilterChips(state.filters)).toContainEqual({
+      name: 'discoveredOn',
+      label: 'Discovered on',
+      display: '15 Nov 2026 (NZ)',
+    })
   })
 
   it('round-trips a versioned data sub-role filter and labels its chip', () => {

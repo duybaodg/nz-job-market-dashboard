@@ -2,13 +2,15 @@
 
 Analytics dashboard for New Zealand job-market trends using live, normalized job listings. Crawling is registry-driven across 54 NZ IT job sources with per-site strategies (public ATS APIs, Schema.org JSON-LD, browser-rendered HTML, and a self-hosted Firecrawl fetch layer). The app serves two audience views — **Find jobs** (job seekers) and **Market trends** (analysts) — plus a password-protected **Crawler health** view for operations. The public API needs no authentication; an optional OpenAI-compatible field-enrichment pass is available but disabled by default (`AI_EXTRACTION_ENABLED`).
 
-## Current status (October 2026)
+## Current status (November 2026)
 
 - **~43 of 54 tracked sources actively yielding** (430+ live listings); the rest are disabled with documented reasons (robots-blocked, bot-walls, dead sites) or temporarily empty of IT roles
 - Data quality: canonical "City, Region" NZ locations, full-text technical-skill extraction (272-skill shared taxonomy, ~87% of jobs carry skills), salary parsing with provenance and questionable-parse flagging, advertiser-vs-employer separation, conservative cross-source deduplication (validated v1 engine)
 - Daily listing snapshots retained for historical trends (comparable-period analytics fill in as history accumulates)
+- Raw crawl pages are gzip-compressed in `raw_job_pages` (Round 25: 3.6 GB to ~0.5 GB) and the irreplaceable history/review tables have a weekly, restore-tested backup
+- Find jobs has a **Discovered on (NZ)** day filter (today + the last 20 retained days), a one-click Discovered today chip, and a **New** badge on cards first seen today in Pacific/Auckland
 - Health monitoring: `/health` dashboard + Telegram alerts on state changes
-- 520+ .NET tests, 175 Python tests, 49 frontend tests; every dashboard figure contract-tested against the backend schema
+- 667 .NET tests, 256 Python tests, 102 frontend tests; every dashboard figure contract-tested against the backend schema
 
 ## Quick start (Docker, recommended)
 
@@ -333,9 +335,12 @@ The frontend has two audience views, both driven by URL state so refresh,
 copy-link and browser Back/Forward reproduce the exact view:
 
 - **Find jobs (`/jobs`, default):** compact title + shared freshness indicator,
-  primary filters (search, location, work mode, seniority, salary), matching
-  count with selected-filter chips and Clear all, responsive job cards with
-  sorting and pagination, then compact market context. Each card exposes the
+  primary filters (search, location, work mode, seniority, salary, discovered
+  day), matching count with selected-filter chips and Clear all, responsive job
+  cards with sorting and pagination, then compact market context. The
+  **Discovered on (NZ)** select offers today plus the previous 20 retained days;
+  **Discovered today** is a one-click chip and a **New** badge marks cards whose
+  `firstSeenAt` falls in the current Pacific/Auckland calendar day. Each card exposes the
   linked title; the hiring employer **and** the advertiser/recruiter separately;
   city/region/nationwide plus work mode; the advertised salary with its own
   currency and pay period or “Salary not advertised”; employment type and
@@ -519,10 +524,11 @@ Setup gotchas (learned the hard way): the nuq-postgres init script requires the 
 ```
 
 - **Health reconciliation**: `scripts/verify-crawler-health.py` recomputes every source state from crawl-run history and compares it against the health endpoint — wired into `verify-deployment.sh` so state drift fails the smoke check.
+- **Essential-table backups**: `scripts/backup-essential-tables.sh` dumps only the irreplaceable tables (`listing_snapshots`, snapshot runs, registry events, reviews, employers/aliases/audit, job sources, duplicate groups/candidates) to `/home/baoduy9106/backups/nzjobs/nzjobs-essential-<date>.sql.gz`, keeps the newest eight weekly files, and is safe to rerun. The host crontab runs it every Sunday at 05:00 Pacific/Auckland. A backup is only accepted after a scratch-database restore has matched the live row counts.
 
 ## Current Scope
 
-Implemented: monorepo foundation, PostgreSQL schema and migrations, live-job lifecycle, API endpoints, the Find jobs and Market trends audience views, daily listing snapshots with retained-history analytics, scheduled registry-driven crawling of 54 NZ IT job sites, and a self-hosted Firecrawl fetch layer.
+Implemented: monorepo foundation, PostgreSQL schema and migrations, live-job lifecycle, API endpoints, the Find jobs and Market trends audience views, daily listing snapshots with retained-history analytics, scheduled registry-driven crawling of 54 NZ IT job sites, gzip-compressed raw pages, restore-tested essential-table backups, and a self-hosted Firecrawl fetch layer.
 
 Crawling direction: the primary crawler is the Python Scrapling worker, driven by
 `crawler/sources/sites.json`. Each source declares a strategy (`api`, `rss`,

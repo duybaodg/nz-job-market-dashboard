@@ -1,5 +1,6 @@
-import { Search, SlidersHorizontal } from 'lucide-react'
+import { Search, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { DATA_SUB_ROLE_OPTIONS } from '../../lib/dataRoles'
+import { discoveredDayOptions, nzDateKey } from '../../lib/nzDate'
 import type { JobFilterState } from '../../lib/urlState'
 
 export type FilterOptions = {
@@ -36,6 +37,8 @@ const SECONDARY_KEYS: Array<keyof JobFilterState> = [
 /** Primary filters first; everything else lives under More filters. */
 export function JobFilters({ options, filters, onChange }: JobFiltersProps) {
   const secondaryCount = SECONDARY_KEYS.filter((key) => filters[key]).length
+  const todayKey = nzDateKey(Date.now())
+  const discoveredOptions = discoveredDayOptions()
 
   return (
     <section className="filter-bar" aria-label="Job filters">
@@ -96,6 +99,33 @@ export function JobFilters({ options, filters, onChange }: JobFiltersProps) {
             <option value="missing">Salary not advertised</option>
           </select>
         </label>
+        <label>
+          <span>Discovered on (NZ)</span>
+          <select
+            value={filters.discoveredOn}
+            onChange={(event) => onChange('discoveredOn', event.target.value)}
+            aria-label="Discovered on (NZ calendar day)"
+          >
+            <option value="">Any day</option>
+            {discoveredOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="quick-filter-row">
+        <button
+          type="button"
+          className={`quick-chip${filters.discoveredOn === todayKey ? ' is-active' : ''}`}
+          aria-pressed={filters.discoveredOn === todayKey}
+          onClick={() => onChange('discoveredOn', filters.discoveredOn === todayKey ? '' : todayKey)}
+        >
+          <Sparkles aria-hidden="true" /> Discovered today
+        </button>
+        <span className="quick-filter-hint">First seen by us on the selected Pacific/Auckland calendar day.</span>
       </div>
 
       <details className="advanced-filters">

@@ -58,7 +58,10 @@ function job(overrides: Partial<Job> = {}): Job {
   }
 }
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('JobCard essential information', () => {
   it('keeps salary, work mode and posted date visible without a hover', () => {
@@ -83,6 +86,17 @@ describe('JobCard essential information', () => {
     expect(screen.getByText('First seen')).toBeTruthy()
     expect(screen.getByText('Hiring employer not disclosed')).toBeTruthy()
     expect(screen.getByText(/Advertised by Beyond Recruitment \(recruiter\)/)).toBeTruthy()
+  })
+
+  it('badges a listing first seen today in Pacific/Auckland and not yesterday', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-16T05:00:00Z')) // 18:00 NZDT
+
+    const { rerender } = render(<JobCard job={job({ firstSeenAt: '2026-11-15T13:30:00Z' })} />) // 16 Nov 02:30 NZDT
+    expect(screen.getByText('New')).toBeTruthy()
+
+    rerender(<JobCard job={job({ firstSeenAt: '2026-11-15T10:30:00Z' })} />) // 15 Nov 23:30 NZDT
+    expect(screen.queryByText('New')).toBeNull()
   })
 
   it('badges a listing that is also advertised on another source', () => {

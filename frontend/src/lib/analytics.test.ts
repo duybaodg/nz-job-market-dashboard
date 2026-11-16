@@ -100,6 +100,22 @@ describe('filterJobs', () => {
       'discovered',
     ])
   })
+
+  it('filters discovered-on by the Pacific/Auckland calendar day, not UTC', () => {
+    const jobs = [
+      // 2026-11-15T13:30Z is 16 Nov 02:30 NZDT.
+      job({ id: 'nz-next-day', firstSeenAt: '2026-11-15T13:30:00Z' }),
+      // 2026-11-15T10:30Z is 15 Nov 23:30 NZDT.
+      job({ id: 'nz-previous-day', firstSeenAt: '2026-11-15T10:30:00Z' }),
+    ]
+
+    expect(
+      filterJobs(jobs, { ...defaultJobFilters, status: 'all', discoveredOn: '2026-11-16' }, NOW).map((j) => j.id),
+    ).toEqual(['nz-next-day'])
+    expect(
+      filterJobs(jobs, { ...defaultJobFilters, status: 'all', discoveredOn: '2026-11-15' }, NOW).map((j) => j.id),
+    ).toEqual(['nz-previous-day'])
+  })
 })
 
 describe('sortJobs', () => {

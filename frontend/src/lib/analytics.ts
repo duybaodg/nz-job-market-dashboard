@@ -1,5 +1,6 @@
 import { isComparableAnnual, salaryMidpoint } from './salary'
 import { DATA_SUB_ROLE_FAMILY } from './dataRoles'
+import { isWithinNzDay } from './nzDate'
 import type { Job } from '../types/api'
 import type { JobFilterState, JobSort } from './urlState'
 
@@ -47,6 +48,9 @@ export function filterJobs(jobs: Job[], filters: JobFilterState, now: number = D
     return (
       (filters.status === 'all' || job.isActive === (filters.status === 'active')) &&
       (!earliest || posted >= earliest) &&
+      // Round 25 (P3): firstSeenAt is deliberately not swapped for postedDate;
+      // this filter answers "what did we discover on that NZ calendar day?".
+      (!filters.discoveredOn || isWithinNzDay(job.firstSeenAt, filters.discoveredOn)) &&
       (!filters.location || job.location === filters.location || job.region === filters.location) &&
       (!filters.skill || job.skills.includes(filters.skill)) &&
       (!filters.roleFamily || job.roleFamily === filters.roleFamily) &&

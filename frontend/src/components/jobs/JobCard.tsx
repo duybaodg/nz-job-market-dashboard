@@ -1,6 +1,7 @@
 import { ArrowUpRight, CalendarClock, MapPin } from 'lucide-react'
 import { formatDate } from '../../lib/format'
 import { employerLines, locationLabel, postedBasisLabel, workModeLabel } from '../../lib/jobDisplay'
+import { isDiscoveredToday } from '../../lib/nzDate'
 import { formatAdvertisedSalary } from '../../lib/salary'
 import type { Job } from '../../types/api'
 
@@ -14,6 +15,7 @@ export function JobCard({ job }: JobCardProps) {
   const tags = [...new Set([...job.skills, ...job.programmingLanguages])]
   const visibleTags = tags.slice(0, 5)
   const hiddenTags = tags.slice(5)
+  const isNewToday = isDiscoveredToday(job.firstSeenAt)
 
   return (
     <article className="job-card">
@@ -23,6 +25,11 @@ export function JobCard({ job }: JobCardProps) {
             {job.title}
             <ArrowUpRight aria-hidden="true" />
           </a>
+          {isNewToday ? (
+            <span className="job-new-badge" title="First seen by us today (Pacific/Auckland)">
+              New
+            </span>
+          ) : null}
         </h3>
         <span className={`job-salary${job.salaryMin == null && job.salaryMax == null ? ' muted-salary' : ''}`}>
           {formatAdvertisedSalary(job)}

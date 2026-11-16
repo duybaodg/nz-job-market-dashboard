@@ -6,6 +6,7 @@
  */
 
 import { DATA_SUB_ROLE_KEYS, dataSubRoleLabel } from './dataRoles'
+import { formatDiscoveredDay, isAllowedDiscoveredDay } from './nzDate'
 
 export const JOB_SORTS = ['newest', 'salary-desc', 'salary-asc', 'closing'] as const
 export type JobSort = (typeof JOB_SORTS)[number]
@@ -32,6 +33,7 @@ export type JobFilterState = {
   experienceBand: string
   programmingLanguage: string
   dataSubRole: string
+  discoveredOn: string
   status: JobStatus
 }
 
@@ -56,6 +58,7 @@ export const defaultJobFilters: JobFilterState = {
   experienceBand: '',
   programmingLanguage: '',
   dataSubRole: '',
+  discoveredOn: '',
   status: 'active',
 }
 
@@ -80,6 +83,7 @@ const JOB_FILTER_KEYS: Array<keyof JobFilterState> = [
   'experienceBand',
   'programmingLanguage',
   'dataSubRole',
+  'discoveredOn',
   'status',
 ]
 
@@ -94,7 +98,7 @@ function positiveInt(value: string | null, fallback: number): number {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
 }
 
-export function parseJobViewState(search: string): JobViewState {
+export function parseJobViewState(search: string, now: number = Date.now()): JobViewState {
   const params = new URLSearchParams(search)
   const filters: JobFilterState = { ...defaultJobFilters }
 
@@ -107,6 +111,7 @@ export function parseJobViewState(search: string): JobViewState {
   if (filters.days && !oneOf(JOB_DAYS, filters.days)) filters.days = ''
   if (filters.salaryBand && !oneOf(SALARY_BANDS, filters.salaryBand)) filters.salaryBand = ''
   if (filters.dataSubRole && !DATA_SUB_ROLE_KEYS.includes(filters.dataSubRole)) filters.dataSubRole = ''
+  if (filters.discoveredOn && !isAllowedDiscoveredDay(filters.discoveredOn, now)) filters.discoveredOn = ''
 
   const sortValue = params.get('sort')
   const sort: JobSort = oneOf(JOB_SORTS, sortValue) ? sortValue : defaultJobViewState.sort
@@ -174,6 +179,7 @@ const CHIP_LABELS: Partial<Record<keyof JobFilterState, string>> = {
   experienceBand: 'Experience',
   programmingLanguage: 'Language',
   dataSubRole: 'Data sub-role',
+  discoveredOn: 'Discovered on',
   status: 'Status',
 }
 
@@ -204,6 +210,7 @@ export function jobFilterChips(state: JobFilterState): JobFilterChip[] {
     if (key === 'days') display = `Last ${value} days`
     if (key === 'salaryBand') display = SALARY_BAND_LABELS[value] ?? value
     if (key === 'dataSubRole') display = dataSubRoleLabel(value)
+    if (key === 'discoveredOn') display = `${formatDiscoveredDay(value)} (NZ)`
     if (key === 'status') display = STATUS_LABELS[value] ?? value
 
     chips.push({ name: key, label: CHIP_LABELS[key] ?? key, display })

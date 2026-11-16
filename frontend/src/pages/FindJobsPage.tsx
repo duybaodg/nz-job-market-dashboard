@@ -19,6 +19,7 @@ import {
 } from '../lib/analytics'
 import { buildJobsCsv, downloadCsv } from '../lib/csv'
 import { formatCurrency } from '../lib/format'
+import { formatDiscoveredDay } from '../lib/nzDate'
 import {
   clearJobFilters,
   jobFilterChips,
@@ -40,6 +41,7 @@ const emptyJobs: Job[] = []
 const CSV_DEFINITIONS = [
   'A source listing is one advertisement captured from one source; the feed keeps every listing and badges cross-source duplicates ("Also on …"). Unique-vacancy counts appear on Market trends once a validated deduplication pass has run.',
   'Posted date is the source posted date; "First seen" is the crawler discovery timestamp and is never substituted for a posted date. All timestamps are UTC.',
+  'The "Discovered on" filter groups first-seen timestamps by Pacific/Auckland calendar day; it never uses the posted date.',
   'Advertised salary is shown with its own currency and pay period; "Salary not advertised" means no figure was confirmed.',
   'Hiring employer is the admin-reviewed canonical client where disclosed; agency-only and unknown-employer listings are labelled and never guessed. "Advertised company" preserves the raw company text.',
   'Role family is inferred deterministically from the job title; the original title is retained.',
@@ -125,7 +127,11 @@ export function FindJobsPage() {
       view: 'Find jobs',
       filters: state.filters,
       sort: state.sort,
-      period: state.filters.days ? `Last ${state.filters.days} days` : 'All retained listings',
+      period: state.filters.discoveredOn
+        ? `Discovered on ${formatDiscoveredDay(state.filters.discoveredOn)} (NZ)`
+        : state.filters.days
+          ? `Last ${state.filters.days} days`
+          : 'All retained listings',
       generatedAt: new Date().toISOString(),
       definitions: CSV_DEFINITIONS,
     })
