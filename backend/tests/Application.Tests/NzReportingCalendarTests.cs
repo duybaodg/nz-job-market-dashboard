@@ -89,4 +89,37 @@ public sealed class NzReportingCalendarTests
 
         interval.Duration.Should().Be(TimeSpan.FromHours(167));
     }
+
+    [Fact]
+    public void LastCalendarDays_returns_fourteen_local_days_ending_with_the_partial_today()
+    {
+        // 2026-10-15T00:30Z is 2026-10-15 13:30 NZDT, so today is 15 Oct.
+        var now = new DateTime(2026, 10, 15, 0, 30, 0, DateTimeKind.Utc);
+
+        var days = NzReportingCalendar.LastCalendarDays(14, now);
+
+        days.Should().HaveCount(14);
+        days[0].StartLocalDate.Should().Be(new DateOnly(2026, 10, 2));
+        days[13].StartLocalDate.Should().Be(new DateOnly(2026, 10, 15));
+        foreach (var completeDay in days.Take(13))
+        {
+            completeDay.Duration.Should().Be(TimeSpan.FromDays(1));
+        }
+        days[13].StartUtc.Should().Be(new DateTime(2026, 10, 14, 11, 0, 0, DateTimeKind.Utc));
+        days[13].EndUtc.Should().Be(now, "the in-progress day ends at the request time, not local midnight");
+    }
+
+    [Fact]
+    public void LastCalendarDays_assigns_a_1330_utc_discovery_to_the_next_local_day()
+    {
+        // 2026-10-14T13:30Z is 2026-10-15 02:30 NZDT. The daily series must put
+        // it in the 15 Oct bucket, not the UTC 14 Oct bucket.
+        var now = new DateTime(2026, 10, 15, 0, 30, 0, DateTimeKind.Utc);
+        var discovered = new DateTime(2026, 10, 14, 13, 30, 0, DateTimeKind.Utc);
+
+        var days = NzReportingCalendar.LastCalendarDays(14, now);
+
+        days.Single(day => day.StartLocalDate == new DateOnly(2026, 10, 15)).Contains(discovered).Should().BeTrue();
+        days.Single(day => day.StartLocalDate == new DateOnly(2026, 10, 14)).Contains(discovered).Should().BeFalse();
+    }
 }

@@ -43,6 +43,54 @@ public sealed class AnalyticsServiceTests
     }
 
     [Fact]
+    public async Task Overview_daily_discovery_uses_nz_days_preserves_zeros_and_flags_today_partial()
+    {
+        await using var dbContext = CreateDbContext();
+        // 2026-10-14T13:30Z is 2026-10-15 02:30 NZDT: today's bucket, not the
+        // UTC 14 Oct bucket. The posted instant 2026-10-13T13:30Z is
+        // 2026-10-14 02:30 NZDT, so it belongs to yesterday's posted count.
+        AddJob(
+            dbContext,
+            "A",
+            posted: new DateTime(2026, 10, 13, 13, 30, 0, DateTimeKind.Utc),
+            firstSeen: new DateTime(2026, 10, 14, 13, 30, 0, DateTimeKind.Utc));
+        AddJob(
+            dbContext,
+            "B",
+            posted: null,
+            firstSeen: new DateTime(2026, 10, 13, 12, 0, 0, DateTimeKind.Utc));
+        // 2026-10-01T12:00Z is 2026-10-02 01:00 NZDT: the oldest day in the series.
+        AddJob(
+            dbContext,
+            "C",
+            posted: new DateTime(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc),
+            firstSeen: new DateTime(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc));
+        await dbContext.SaveChangesAsync();
+
+        var overview = await new AnalyticsService(dbContext, new FixedTimeProvider(Now)).GetOverviewAsync(CancellationToken.None);
+
+        overview.DailyDiscovery.Should().HaveCount(14);
+        overview.DailyDiscovery.Select(day => day.Date).Should().BeInAscendingOrder();
+        overview.DailyDiscovery[0].Date.Should().Be("2026-10-02");
+        overview.DailyDiscovery[^1].Date.Should().Be("2026-10-15");
+        overview.DailyDiscovery[^1].IsPartial.Should().BeTrue("today is still in progress");
+        overview.DailyDiscovery[^1].Discovered.Should().Be(1, "the 13:30Z discovery belongs to 15 Oct NZ");
+        overview.DailyDiscovery[^1].Posted.Should().Be(0);
+
+        var yesterday = overview.DailyDiscovery.Single(day => day.Date == "2026-10-14");
+        yesterday.IsPartial.Should().BeFalse();
+        yesterday.Discovered.Should().Be(1);
+        yesterday.Posted.Should().Be(1, "the 13:30Z posted instant is 14 Oct NZ");
+
+        var oldest = overview.DailyDiscovery.Single(day => day.Date == "2026-10-02");
+        oldest.Discovered.Should().Be(1);
+        oldest.Posted.Should().Be(1);
+        overview.DailyDiscovery.Single(day => day.Date == "2026-10-12").Discovered.Should().Be(0,
+            "an empty day is published as zero, never omitted");
+        overview.DailyDiscovery.Should().OnlyContain(day => day.IsPartial == (day.Date == "2026-10-15"));
+    }
+
+    [Fact]
     public async Task Overview_reports_salary_sample_coverage_and_exclusions()
     {
         await using var dbContext = CreateDbContext();

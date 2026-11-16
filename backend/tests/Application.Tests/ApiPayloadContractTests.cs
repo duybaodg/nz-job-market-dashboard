@@ -299,6 +299,21 @@ public sealed class ApiPayloadContractTests
             "interval.startUtc", "interval.endUtc", "interval.startLocalDate",
             "interval.endLocalDateExclusive", "interval.days", "interval.label",
             "interval.isPartial");
+
+        // Round 26: the daily series the "New jobs per day" card reads.
+        Require(overview,
+            "dailyDiscovery[0].date", "dailyDiscovery[0].discovered",
+            "dailyDiscovery[0].posted", "dailyDiscovery[0].isPartial");
+        RequireNonNull(overview,
+            "dailyDiscovery[0].date", "dailyDiscovery[0].discovered",
+            "dailyDiscovery[0].posted", "dailyDiscovery[0].isPartial");
+        var daily = overview.GetProperty("dailyDiscovery");
+        daily.GetArrayLength().Should().Be(14, "the overview exposes the last 14 NZ calendar days");
+        var dailyDays = daily.EnumerateArray().ToList();
+        dailyDays.Select(day => day.GetProperty("date").GetString())
+            .Should().BeInAscendingOrder("the series is oldest to newest");
+        dailyDays[^1].GetProperty("isPartial").GetBoolean().Should().BeTrue("today is a partial bucket");
+        dailyDays.Take(13).Should().OnlyContain(day => !day.GetProperty("isPartial").GetBoolean());
     }
 
     // --- Trends charts: retained history -------------------------------------

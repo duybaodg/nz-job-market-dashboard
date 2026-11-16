@@ -55,6 +55,38 @@ public static class NzReportingCalendar
         return Create(today, today.AddDays(1), $"Today to date ({today:yyyy-MM-dd} NZ)") with { EndUtc = nowUtc };
     }
 
+    /// <summary>
+    /// The last <paramref name="days"/> local calendar days, oldest first,
+    /// <b>including</b> the in-progress day. Every interval is anchored to local
+    /// midnights; the final (today) interval ends at <paramref name="nowUtc"/>
+    /// and is the only partial one. Callers must label it as partial rather than
+    /// extrapolate it.
+    /// </summary>
+    public static IReadOnlyList<ReportingInterval> LastCalendarDays(int days, DateTime nowUtc)
+    {
+        if (days < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(days), days, "Day count must be at least one.");
+        }
+
+        var today = LocalDate(nowUtc);
+        var first = today.AddDays(-(days - 1));
+        var intervals = new List<ReportingInterval>(days);
+
+        for (var offset = 0; offset < days; offset++)
+        {
+            var localDate = first.AddDays(offset);
+            intervals.Add(localDate == today
+                ? CurrentDay(nowUtc)
+                : Create(
+                    localDate,
+                    localDate.AddDays(1),
+                    $"{localDate:yyyy-MM-dd} (NZ)"));
+        }
+
+        return intervals;
+    }
+
     /// <summary>The immediately preceding interval of exactly the same duration.</summary>
     public static ReportingInterval PreviousPeriod(ReportingInterval interval)
     {

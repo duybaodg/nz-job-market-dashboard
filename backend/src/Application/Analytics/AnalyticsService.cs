@@ -78,6 +78,10 @@ public sealed class AnalyticsService(
             HistoryAvailable(previousInterval, now)
                 ? ListingMetrics.Count(discoveryObservations, previousInterval, DateBasis.Posted).Count
                 : null);
+        // Round 26: per-day visibility of newly crawled listings. The 7-day
+        // blocks above keep their existing definitions; this is an additional
+        // series over the same retained observations.
+        var dailyDiscovery = BuildDailyDiscovery(discoveryObservations, now);
 
         var salary = SalaryMetrics.Compute(active.Select(job => new SalaryObservation(
             job.SalaryMin,
@@ -123,6 +127,7 @@ public sealed class AnalyticsService(
                 .Select(group => group.Key)
                 .FirstOrDefaultAsync(cancellationToken),
             ToIntervalDto(interval, isPartial: false),
+            dailyDiscovery,
             deduplication.UniqueVacancies,
             deduplication,
             DiscoveryBasis);
@@ -305,6 +310,34 @@ public sealed class AnalyticsService(
             deduplication.UniqueVacancies,
             deduplication,
             DiscoveryBasis);
+    }
+
+    /// <summary>
+    /// Round 26: the last 14 Pacific/Auckland calendar days, oldest first. Each
+    /// day counts listings first seen by the crawler (discovery) and listings
+    /// whose advertised posted date falls on that local day. Today is a partial
+    /// bucket and is returned with <see cref="DailyDiscoveryDto.IsPartial"/> set
+    /// so the UI can label it; no value is extrapolated.
+    /// </summary>
+    public const int DailyDiscoveryDays = 14;
+
+    private static IReadOnlyList<DailyDiscoveryDto> BuildDailyDiscovery(
+        IReadOnlyList<ListingDateObservation> observations,
+        DateTime now)
+    {
+        var today = NzReportingCalendar.LocalDate(now);
+        return NzReportingCalendar.LastCalendarDays(DailyDiscoveryDays, now)
+            .Select(interval =>
+            {
+                var discovered = ListingMetrics.Count(observations, interval, DateBasis.Discovered).Count;
+                var posted = ListingMetrics.Count(observations, interval, DateBasis.Posted).Count;
+                return new DailyDiscoveryDto(
+                    interval.StartLocalDate.ToString("yyyy-MM-dd"),
+                    discovered,
+                    posted,
+                    interval.StartLocalDate == today);
+            })
+            .ToList();
     }
 
     private static ChangeDto BuildChange(int current, int? previous) =>

@@ -97,6 +97,16 @@ public sealed record DataStatusDto(
     string Message);
 
 /// <summary>
+/// One Pacific/Auckland calendar day in the daily discovery series. Today is a
+/// partial "to date" bucket and is never extrapolated.
+/// </summary>
+public sealed record DailyDiscoveryDto(
+    string Date,
+    int Discovered,
+    int Posted,
+    bool IsPartial);
+
+/// <summary>
 /// The dashboard summary metric. Every field carries the cohort, interval and
 /// date basis it was computed from so cards can never claim a different scope
 /// from the charts or the freshness panel.
@@ -114,6 +124,7 @@ public sealed record OverviewDto(
     string? MostActiveRegion,
     string? MostRequestedSkill,
     MetricIntervalDto Interval,
+    IReadOnlyList<DailyDiscoveryDto> DailyDiscovery,
     int? UniqueVacancies,
     DeduplicationSummaryDto Deduplication,
     string DiscoveryBasis);
