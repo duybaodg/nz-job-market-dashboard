@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:16
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-nz_job_market}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -23,6 +24,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       target: api
+    restart: unless-stopped
     environment:
       ASPNETCORE_URLS: http://+:8080
       DATABASE_URL: Host=postgres;Port=5432;Database=${POSTGRES_DB:-nz_job_market};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set to a non-default value}
@@ -62,6 +64,7 @@ services:
       context: ./frontend
       args:
         VITE_API_BASE_URL: ""
+    restart: unless-stopped
     volumes:
       - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
@@ -76,6 +79,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       target: worker
+    restart: unless-stopped
     environment:
       DATABASE_URL: Host=postgres;Port=5432;Database=${POSTGRES_DB:-nz_job_market};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set to a non-default value}
       AI_EXTRACTION_ENABLED: ${AI_EXTRACTION_ENABLED:-false}
