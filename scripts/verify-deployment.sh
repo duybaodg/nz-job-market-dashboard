@@ -741,6 +741,104 @@ else
   fi
 fi
 
+printf '%-28s ' "Round 27 daily digest"
+# Round 27: the digest must exist and its dry run must reconcile the overview
+# headline count with the /api/jobs firstSeenAt count for the same NZ day. A
+# legitimate difference (expired-inside-retention rows) is accepted only when
+# both numbers and a stderr reconciliation note are present.
+digest_script="$(dirname "$0")/daily-jobs-digest.sh"
+if [[ ! -x "$digest_script" ]]; then
+  echo "FAIL (missing or not executable: $digest_script)"
+  fail=1
+else
+  digest_tmp=$(mktemp -d)
+  digest_date=$(python3 - <<'PY'
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+print((datetime.now(ZoneInfo("Pacific/Auckland")).date() - timedelta(days=1)).isoformat())
+PY
+)
+  if ! "$digest_script" --dry-run --date "$digest_date" \
+    >"$digest_tmp/out" 2>"$digest_tmp/err"; then
+    echo "FAIL (dry run exited non-zero)"
+    sed 's/^/  /' "$digest_tmp/err"
+    fail=1
+  elif ! curl -fsS --max-time 30 "${BASE_URL}/api/analytics/overview" \
+    -o "$digest_tmp/overview.json" 2>/dev/null; then
+    echo "FAIL (overview unavailable for reconciliation)"
+    fail=1
+  elif ! digest_output=$(python3 - "$digest_tmp/out" "$digest_tmp/err" \
+    "$digest_tmp/overview.json" "$digest_date" <<'PY'
+import json
+import re
+import sys
+
+stdout = open(sys.argv[1], encoding="utf-8").read()
+stderr = open(sys.argv[2], encoding="utf-8").read()
+overview = json.load(open(sys.argv[3], encoding="utf-8"))
+target = sys.argv[4]
+combined = stdout + "\n" + stderr
+problems = []
+
+if target not in combined:
+    problems.append("dry-run output does not contain the target date " + target)
+
+entry = next((day for day in overview.get("dailyDiscovery", [])
+              if day.get("date") == target), None)
+if entry is None:
+    problems.append("overview has no dailyDiscovery entry for " + target)
+    overview_count = None
+else:
+    overview_count = entry.get("discovered")
+
+count_match = re.search(r"New IT jobs discovered yesterday \(NZ\): (\d+)", stdout)
+if count_match:
+    headline_count = int(count_match.group(1))
+elif "No new IT jobs discovered yesterday (NZ)." in stdout:
+    headline_count = 0
+else:
+    problems.append("no headline count line in dry-run output")
+    headline_count = None
+
+if overview_count is not None and headline_count is not None and headline_count != overview_count:
+    problems.append("headline count %s != overview dailyDiscovery %s" % (
+        headline_count, overview_count))
+
+overview_match = re.search(r"overview_discovered=(\d+)", combined)
+filtered_match = re.search(r"firstSeenAt_filtered=(\d+)", combined)
+if not overview_match or not filtered_match:
+    problems.append("dry-run output is missing one of the reconciling counts")
+else:
+    reported_overview = int(overview_match.group(1))
+    filtered = int(filtered_match.group(1))
+    if overview_count is not None and reported_overview != overview_count:
+        problems.append("script overview count %s != API overview count %s" % (
+            reported_overview, overview_count))
+    if reported_overview != filtered and "Reconciliation note:" not in stderr:
+        problems.append("overview/firstSeenAt counts differ without a stderr note")
+
+highlights = sum(1 for line in stdout.splitlines() if line.startswith("• "))
+if highlights > 8:
+    problems.append("more than 8 highlight lines")
+
+if problems:
+    print("; ".join(problems))
+    raise SystemExit(1)
+
+print("OK (date=%s, overview=%s, firstSeenAt=%s, highlights=%d, quiet=%s)" % (
+    target, overview_count, filtered_match.group(1), highlights,
+    "yes" if headline_count == 0 else "no"))
+PY
+); then
+    echo "FAIL ($digest_output)"
+    fail=1
+  else
+    echo "$digest_output"
+  fi
+  rm -rf "$digest_tmp"
+fi
+
 echo
 if [[ "$fail" -ne 0 ]]; then
   echo "Some checks failed. If sources are missing, the worker may still be on its first pass."
