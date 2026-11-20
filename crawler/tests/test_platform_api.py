@@ -272,6 +272,86 @@ class PlatformApiTests(unittest.TestCase):
         self.assertIn("/en-US/DOC/job/Wellington/Ranger_JR1", jobs[0]["url"])
         self.assertIsNotNone(jobs[0]["postedDate"])
 
+    def test_workday_continues_when_later_pages_report_total_zero_and_filters_nz(self) -> None:
+        # Round 27 regression: the live Workday cxs API returns ``total`` only
+        # on page 1; later pages answer ``total: 0``. The old loop stopped
+        # there, so Trimble's NZ roles (offsets 60-159 of 204) were never seen.
+        # This frozen cxs-shaped fixture also proves searchText matches an
+        # overseas description while the per-posting locationsText gate keeps
+        # only the genuine NZ role.
+        pages = [
+            {
+                "total": 45,
+                "jobPostings": [
+                    {
+                        "title": "US Software Engineer",
+                        "externalPath": "/job/US-Remote/US-SWE_R1",
+                        "locationsText": "US - Remote, CO",
+                        "postedOn": "Posted Today",
+                        "bulletFields": ["R1"],
+                    }
+                ],
+            },
+            {
+                "total": 0,
+                "jobPostings": [
+                    {
+                        "title": "UK Software Engineer",
+                        "externalPath": "/job/UK-London/UK-SWE_R2",
+                        "locationsText": "UK - London",
+                        "postedOn": "Posted Yesterday",
+                        "bulletFields": ["R2"],
+                    }
+                ],
+            },
+            {
+                "total": 0,
+                "jobPostings": [
+                    {
+                        "title": "Software Engineer",
+                        "externalPath": "/job/New-Zealand---Christchurch/Software-Engineer_R57725",
+                        "locationsText": "New Zealand - Christchurch",
+                        "postedOn": "Posted 14 Days Ago",
+                        "bulletFields": ["R57725"],
+                    },
+                    {
+                        "title": "Group Product Manager",
+                        "externalPath": "/job/India---Chennai/Group-Product-Manager_R57716",
+                        "locationsText": "India - Chennai",
+                        "postedOn": "Posted Yesterday",
+                        "bulletFields": ["R57716"],
+                    },
+                ],
+            },
+        ]
+        calls = []
+
+        def fetch(url, method="GET", body=None):
+            calls.append((url, method, body))
+            return pages[min(len(calls) - 1, len(pages) - 1)]
+
+        jobs = crawl_platform(
+            "workday",
+            fetch,
+            source="Trimble",
+            config={
+                "host": "trimble.wd1.myworkdayjobs.com",
+                "tenant": "trimble",
+                "site": "trimblecareers",
+                "company": "Trimble",
+                "limit": 200,
+                "searchText": "New Zealand",
+                "locationTerms": ["New Zealand", "Auckland", "Christchurch"],
+            },
+        )
+
+        self.assertEqual(3, len(calls), "pagination must not stop on a later page's total: 0")
+        self.assertEqual("New Zealand", calls[0][2]["searchText"])
+        self.assertEqual(1, len(jobs))
+        self.assertEqual("Software Engineer", jobs[0]["title"])
+        self.assertEqual("New Zealand - Christchurch", jobs[0]["location"])
+        self.assertIn("/en-US/trimblecareers/job/New-Zealand---Christchurch/", jobs[0]["url"])
+
     def test_salesforce_apex_mapper_reads_open_vacancies(self) -> None:
         payload = {
             "returnValue": [

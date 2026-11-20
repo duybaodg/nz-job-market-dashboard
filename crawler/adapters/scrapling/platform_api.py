@@ -413,6 +413,12 @@ def workday_jobs(
     jobs: list[dict[str, Any]] = []
     offset = 0
     page_size = 20
+    # Workday returns the real ``total`` only on page 1; later pages answer
+    # ``total: 0`` (with a full page of postings). Round 27: the old loop broke
+    # as soon as it saw that 0, so it silently read only the first two pages
+    # (40 roles) and Trimble's NZ roles — at offsets 60-159 of 204 — were never
+    # seen. Keep the first positive total and page until it is reached.
+    reported_total: int | None = None
     while offset < limit:
         payload = fetch(
             api_url,
@@ -445,8 +451,10 @@ def workday_jobs(
                 )
             )
         total = payload.get("total") if isinstance(payload, Mapping) else None
+        if reported_total is None and isinstance(total, int) and total > 0:
+            reported_total = total
         offset += page_size
-        if isinstance(total, int) and offset >= total:
+        if reported_total is not None and offset >= reported_total:
             break
     return [job for job in jobs if job["url"]]
 
