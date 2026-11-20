@@ -70,7 +70,8 @@
       "sitemapJobUrls": 0,
       "fetcher": "http",
       "robotsAllows": true,
-      "notes": "RE-ENABLED 2026-10-12 (Round 3): robots.txt allows /a/jobs/it and the /a/jobs/**/listing detail pages; only query-string search/pagination paths are disallowed. Tracking ?rsqid= is stripped before the detail fetch so every URL is allowed; discovery uses the allowed subcategory paths, never ?page=.",
+      "robotsStripDisallowedQuery": true,
+      "notes": "RE-ENABLED 2026-10-12 (Round 3): robots.txt allows /a/jobs/it and the /a/jobs/**/listing detail pages; only query-string search/pagination paths are disallowed. Tracking ?rsqid= is stripped before the detail fetch so every URL is allowed; discovery uses the allowed subcategory paths, never ?page=. 2026-11-20 (Round 27): Trade Me intermittently 302s /a/jobs/it to the same path with ?redirect=true; robots disallows any /a/* query string, so the disallowed redirect target is never fetched. robotsStripDisallowedQuery follows the same path with the query stripped (robots-allowed), identical to the SEEK SEO-301 handling.",
       "priority": "last",
       "listingUrls": [
         "https://www.trademe.co.nz/a/jobs/it/programming-development",

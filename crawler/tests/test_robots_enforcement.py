@@ -158,6 +158,72 @@ class RobotsEnforcementTests(unittest.TestCase):
             "the disallowed redirect target must never be fetched",
         )
 
+    def test_trademe_style_redirect_follows_only_the_queryless_path(self) -> None:
+        # Round 27: Trade Me intermittently 302s /a/jobs/it to the same path
+        # with ?redirect=true, which its robots.txt disallows (/a/*?*). The
+        # http fetch path must follow the stripped, robots-allowed path and
+        # never fetch the query URL.
+        headers = Message()
+        headers["Location"] = "/a/jobs/it?redirect=true"
+        redirect = urllib.error.HTTPError(
+            "https://www.trademe.co.nz/a/jobs/it", 302, "Found", headers, None
+        )
+
+        class _Response:
+            headers = Message()
+
+            def read(self) -> bytes:
+                return b"<html>trade me ok</html>"
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args: object) -> bool:
+                return False
+
+        opened: list[str] = []
+
+        def fake_open(request, timeout=None):
+            opened.append(request.full_url)
+            if len(opened) == 1:
+                raise redirect
+            return _Response()
+
+        def obeys(url: str, user_agent: str) -> bool:
+            return "?" not in url
+
+        with mock.patch("urllib.request.OpenerDirector.open", side_effect=fake_open):
+            with mock.patch.object(worker, "obeys_robots", side_effect=obeys):
+                body = worker.http_request(
+                    "https://www.trademe.co.nz/a/jobs/it",
+                    robots_obey=True,
+                    robots_strip_disallowed_query=True,
+                    user_agent="test",
+                )
+
+        self.assertIn("trade me ok", body)
+        self.assertEqual("https://www.trademe.co.nz/a/jobs/it", opened[1])
+        self.assertFalse(
+            any("?redirect=true" in url for url in opened),
+            "the disallowed redirect target must never be fetched",
+        )
+
+    def test_trademe_registry_flag_is_passed_to_the_http_fetcher(self) -> None:
+        args = base_args(
+            source="Trade Me Jobs", url="https://www.trademe.co.nz/a/jobs/it"
+        )
+        with mock.patch.object(
+            worker,
+            "lookup_source",
+            return_value={"robotsStripDisallowedQuery": True},
+        ):
+            with mock.patch.object(
+                worker, "http_request", return_value="<html>ok</html>"
+            ) as request:
+                worker.fetch_with_http(args, args.url)
+
+        self.assertTrue(request.call_args.kwargs["robots_strip_disallowed_query"])
+
     def test_cross_site_redirect_is_refused(self) -> None:
         headers = Message()
         headers["Location"] = "https://evil.example/job"
