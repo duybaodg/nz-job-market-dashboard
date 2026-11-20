@@ -6,15 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { MarketTrendsPage } from './MarketTrendsPage'
 import { navigate } from '../hooks/useAppLocation'
-import { dataRoleExplorerFixture, historyFixture, jobFixture, overviewFixture, qualityFixture, skillDemandFixture } from '../types/contract.fixtures'
+import { dataRoleExplorerFixture, historyFixture, jobFixture, overviewFixture, skillDemandFixture } from '../types/contract.fixtures'
 import type { History } from '../types/api'
 
-const { getDataRolesMock, getHistoryMock, getJobsMock, getOverviewMock, getQualityMock, getSkillDemandMock } = vi.hoisted(() => ({
+const { getDataRolesMock, getHistoryMock, getJobsMock, getOverviewMock, getSkillDemandMock } = vi.hoisted(() => ({
   getDataRolesMock: vi.fn(),
   getHistoryMock: vi.fn(),
   getJobsMock: vi.fn(),
   getOverviewMock: vi.fn(),
-  getQualityMock: vi.fn(),
   getSkillDemandMock: vi.fn(),
 }))
 
@@ -28,7 +27,6 @@ vi.mock('../services/api', async (importOriginal) => {
     getHistory: getHistoryMock,
     getJobs: getJobsMock,
     getOverview: getOverviewMock,
-    getQuality: getQualityMock,
     getSkillDemand: getSkillDemandMock,
   }
 })
@@ -60,7 +58,6 @@ describe('MarketTrendsPage reporting period', () => {
     getHistoryMock.mockReset().mockResolvedValue(null)
     getJobsMock.mockReset().mockResolvedValue([])
     getOverviewMock.mockReset().mockResolvedValue(null)
-    getQualityMock.mockReset().mockResolvedValue(qualityFixture)
     getSkillDemandMock.mockReset().mockResolvedValue(skillDemandFixture)
   })
 
@@ -103,6 +100,7 @@ describe('MarketTrendsPage reporting period', () => {
       ...historyFixture,
       latestActiveCount: 222,
       latestSnapshotDate: '2026-10-17',
+      scopeNote: 'Wellington-scoped retained history.',
       filter: { ...historyFixture.filter, region: 'Wellington', hasFilters: true },
     }
     getJobsMock.mockResolvedValue([jobFixture])
@@ -120,14 +118,21 @@ describe('MarketTrendsPage reporting period', () => {
       </QueryClientProvider>,
     )
 
-    expect(await screen.findByText(/222 listings on the 2026-10-17 snapshot/)).toBeInTheDocument()
+    expect((await screen.findAllByText(/Wellington-scoped retained history/)).length).toBeGreaterThan(0)
 
     await act(async () => {
-      resolveOld({ ...historyFixture, latestActiveCount: 111, latestSnapshotDate: '2026-10-17' })
+      resolveOld({
+        ...historyFixture,
+        latestActiveCount: 111,
+        latestSnapshotDate: '2026-10-17',
+        scopeNote: 'Auckland-scoped retained history.',
+      })
     })
 
-    await waitFor(() => expect(screen.getByText(/222 listings on the 2026-10-17 snapshot/)).toBeInTheDocument())
-    expect(screen.queryByText(/111 listings on the 2026-10-17 snapshot/)).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getAllByText(/Wellington-scoped retained history/).length).toBeGreaterThan(0),
+    )
+    expect(screen.queryAllByText(/Auckland-scoped retained history/)).toHaveLength(0)
   })
 
   it('clears cohort filters while keeping the selected reporting period', async () => {
@@ -268,19 +273,26 @@ describe('MarketTrendsPage reporting period', () => {
     expect(vi.mocked(navigate)).toHaveBeenCalledWith(expect.stringContaining('exploreRole=data-analyst'))
   })
 
-  it('renders every public quality measure with its denominator and the reviewed accuracy scope', async () => {
+  it('hides the five operator-named trends sections while keeping the trend charts and comparison table (Round 28)', async () => {
     getJobsMock.mockResolvedValue([jobFixture])
     getOverviewMock.mockResolvedValue(overviewFixture)
     getHistoryMock.mockResolvedValue(historyFixture)
 
     renderPage()
 
-    expect(await screen.findByText('Data quality summary')).toBeInTheDocument()
-    expect(await screen.findByText('41 of 44 (93.2%)')).toBeInTheDocument()
-    expect(await screen.findByText('41 / 44')).toBeInTheDocument()
-    expect(await screen.findByText(/87\.5%/)).toBeInTheDocument()
-    expect(await screen.findByText(/128 reviewed/)).toBeInTheDocument()
-    expect(screen.getByText(/133 of 133 sampled listings/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Weekly new listings (first seen)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Active listings over time (snapshot stock)' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Constant-source comparison' })).toBeInTheDocument()
+    const comparison = await screen.findByRole('table', { name: /Constant-source decomposition/ })
+    expect(within(comparison).getByText('Constant sources only')).toBeInTheDocument()
+    expect(within(comparison).getByText('All observed sources (raw)')).toBeInTheDocument()
+    expect(screen.getByText(historyFixture.constantSourceComparison.eligibilityRule)).toBeInTheDocument()
+
+    expect(screen.queryByText('Which count is which')).not.toBeInTheDocument()
+    expect(screen.queryByText('Data quality summary')).not.toBeInTheDocument()
+    expect(screen.queryByText('Measure definitions')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Eligible sources/)).not.toBeInTheDocument()
+    expect(screen.queryByText('View weekly new listings as a table')).not.toBeInTheDocument()
   })
 
   it('renders the language and framework charts with denominator context and table parity', async () => {

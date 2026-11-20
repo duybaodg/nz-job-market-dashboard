@@ -5,8 +5,8 @@ type WeeklyTrendChartProps = {
   points: WeeklyNewListingPoint[]
 }
 
-/** Weekly new-listing columns. Incomplete weeks are a different colour and are
- *  also listed with their status in the table alternative below the chart. */
+/** Weekly new-listing columns. Incomplete weeks are a different colour and
+ *  labelled in the legend below the chart. */
 export function WeeklyTrendChart({ points }: WeeklyTrendChartProps) {
   if (points.length === 0) {
     return (
@@ -45,30 +45,6 @@ export function WeeklyTrendChart({ points }: WeeklyTrendChartProps) {
         <span className="legend-swatch complete" aria-hidden="true" /> Complete week
         <span className="legend-swatch partial" aria-hidden="true" /> Incomplete week (collection or comparison still in progress)
       </p>
-
-      <details className="chart-table">
-        <summary>View weekly new listings as a table</summary>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Week starting (NZ)</th>
-              <th scope="col">New listings</th>
-              <th scope="col">Week status</th>
-              <th scope="col">Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {points.map((point) => (
-              <tr key={point.weekStartLocal}>
-                <th scope="row">{point.weekStartLocal}</th>
-                <td>{point.count}</td>
-                <td>{point.isPartial ? 'Incomplete' : 'Complete'}</td>
-                <td>{point.note ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
     </div>
   )
 }
