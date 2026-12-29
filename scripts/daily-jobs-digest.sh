@@ -18,6 +18,8 @@ set -euo pipefail
 API_BASE="${NZJOBS_API_BASE:-http://localhost:5050}"
 DASHBOARD_URL="${NZJOBS_DASHBOARD_URL:-https://marketdashboard.william-dang.com}"
 ENVF="${HERMES_ENV_FILE:-$HOME/.hermes/.env}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HEALTH_ENV_FILE="${HEALTH_ENV_FILE:-$SCRIPT_DIR/../.env}"
 
 DRY_RUN=0
 TARGET_DATE=""
@@ -98,18 +100,37 @@ if ! curl -fsS --max-time 60 "$API_BASE/api/jobs" \
   exit 1
 fi
 
+# Round 29: fetch crawler health for the degraded-links section. This is
+# best-effort: a failure must NOT abort the digest, but it must surface an
+# honest placeholder in the message instead of looking all-clear. The password
+# is read from the environment or straight from the repo .env into the curl
+# header and is never printed or logged.
+HEALTH_FILE="$TMP_DIR/health.json"
+HEALTH_FETCH="unreachable"
+if [[ -z "${HEALTH_ACCESS_PASSWORD:-}" && -f "$HEALTH_ENV_FILE" ]]; then
+  HEALTH_ACCESS_PASSWORD=$(grep -m1 '^HEALTH_ACCESS_PASSWORD=' "$HEALTH_ENV_FILE" | cut -d= -f2- || true)
+fi
+if [[ -n "${HEALTH_ACCESS_PASSWORD:-}" ]] && \
+  curl -fsS --max-time 30 \
+    -H "Authorization: Bearer ${HEALTH_ACCESS_PASSWORD}" \
+    "$API_BASE/api/admin/health" -o "$HEALTH_FILE" 2>/dev/null; then
+  HEALTH_FETCH="ok"
+fi
+unset HEALTH_ACCESS_PASSWORD
+
 MESSAGE_FILE="$TMP_DIR/message.txt"
 RECON_FILE="$TMP_DIR/reconciliation.txt"
 
 if ! python3 - "$TARGET_DATE" "$TMP_DIR/overview.json" "$TMP_DIR/jobs.json" \
-  "$DASHBOARD_URL" >"$MESSAGE_FILE" 2>"$RECON_FILE" <<'PY'
+  "$DASHBOARD_URL" "$HEALTH_FILE" "$HEALTH_FETCH" \
+  >"$MESSAGE_FILE" 2>"$RECON_FILE" <<'PY'
 import json
 import sys
 from collections import Counter
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
-TARGET, OVERVIEW_PATH, JOBS_PATH, DASHBOARD = sys.argv[1:5]
+TARGET, OVERVIEW_PATH, JOBS_PATH, DASHBOARD, HEALTH_PATH, HEALTH_FETCH = sys.argv[1:7]
 NZ = ZoneInfo("Pacific/Auckland")
 
 
@@ -198,34 +219,160 @@ highlight_lines = [highlight(job) for job in discovered[:8]]
 link = f"{DASHBOARD.rstrip('/')}/jobs?discoveredOn={TARGET}"
 
 
-def compose(shown: int) -> str:
+def truncate(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rstrip() + "…"
+
+
+def failure_count(item: dict) -> int:
+    value = item.get("consecutiveFailures")
+    return value if isinstance(value, int) and value > 0 else 0
+
+
+def zero_yield_count(item: dict) -> int:
+    value = item.get("consecutiveZeroYield")
+    return value if isinstance(value, int) and value > 0 else 0
+
+
+health_ok = HEALTH_FETCH == "ok"
+health_sources: list = []
+if health_ok:
+    try:
+        with open(HEALTH_PATH, encoding="utf-8") as handle:
+            health_data = json.load(handle)
+        if isinstance(health_data, dict):
+            health_sources = health_data.get("sources")
+        elif isinstance(health_data, list):
+            health_sources = health_data
+        if not isinstance(health_sources, list):
+            health_ok = False
+            health_sources = []
+    except Exception:
+        health_ok = False
+        health_sources = []
+else:
+    health_ok = False
+
+degraded_items: list[dict] = []
+empty_count = 0
+if health_ok:
+    # Degraded covers both consecutive-failure and consecutive-zero-yield; stale
+    # is included because it also means a link stopped responding.
+    degraded_items = [
+        item for item in health_sources
+        if isinstance(item, dict) and item.get("state") in ("degraded", "stale")
+    ]
+    empty_count = sum(
+        1 for item in health_sources
+        if isinstance(item, dict) and item.get("state") == "empty"
+    )
+
+# Order: failure-degraded first (failures desc), then zero-yield degraded, then
+# stale. A degraded row with failures > 0 belongs to the failure group even if
+# it also has zero-yield runs.
+failure_degraded = sorted(
+    (item for item in degraded_items
+     if item.get("state") == "degraded" and failure_count(item) > 0),
+    key=lambda item: (-failure_count(item), clean(item.get("source"))),
+)
+zero_degraded = sorted(
+    (item for item in degraded_items
+     if item.get("state") == "degraded" and failure_count(item) == 0),
+    key=lambda item: (-zero_yield_count(item), clean(item.get("source"))),
+)
+stale_sources = sorted(
+    (item for item in degraded_items if item.get("state") == "stale"),
+    key=lambda item: (-failure_count(item), clean(item.get("source"))),
+)
+ordered_degraded = failure_degraded + zero_degraded + stale_sources
+
+
+def degraded_line(item: dict) -> str:
+    name = truncate(clean(item.get("source")) or "Unknown source", 60)
+    counts = []
+    failures = failure_count(item)
+    zero_yield = zero_yield_count(item)
+    if failures:
+        counts.append(f"{failures} failed")
+    if zero_yield:
+        counts.append(f"{zero_yield} empty runs")
+    count_text = f" ({', '.join(counts)})" if counts else ""
+    reason = clean(item.get("lastError")) or clean(item.get("degradeReason"))
+    if not reason:
+        reason = "(no error recorded)"
+    return f"  {name}{count_text} — {truncate(reason, 110)}"
+
+
+MAX_DEGRADED_LINES = 10
+if health_ok:
+    degraded_header = (
+        f"Degraded crawl links: {len(ordered_degraded)} — details on /health page"
+    )
+    degraded_detail_lines = [
+        degraded_line(item) for item in ordered_degraded[:MAX_DEGRADED_LINES]
+    ]
+    if len(ordered_degraded) > MAX_DEGRADED_LINES:
+        degraded_detail_lines.append(
+            f"+{len(ordered_degraded) - MAX_DEGRADED_LINES} more (see /health page)"
+        )
+    empty_summary_lines = []
+    if empty_count > 0:
+        noun = "board" if empty_count == 1 else "boards"
+        empty_summary_lines.append(
+            f"{empty_count} {noun} healthy but listing no IT roles right now."
+        )
+else:
+    degraded_header = "Degraded crawl links: unavailable"
+    degraded_detail_lines = []
+    empty_summary_lines = [
+        "(crawler health unreachable — check the /health page)"
+    ]
+
+
+def compose(highlight_shown: int, degraded_shown: int) -> str:
+    lines = []
     if overview_count == 0:
-        return "No new IT jobs discovered yesterday (NZ)."
-    lines = [f"New IT jobs discovered yesterday (NZ): {overview_count}"]
-    lines.extend(source_lines)
+        lines.append("No new IT jobs discovered yesterday (NZ).")
+    else:
+        lines.append(f"New IT jobs discovered yesterday (NZ): {overview_count}")
+        lines.extend(source_lines)
+        lines.append("")
+        lines.extend(highlight_lines[:highlight_shown])
+        remaining = max(0, local_count - highlight_shown)
+        if remaining > 0:
+            lines.append(f"+{remaining} more — full list:")
     lines.append("")
-    lines.extend(highlight_lines[:shown])
-    remaining = max(0, local_count - shown)
-    if remaining > 0:
-        lines.append(f"+{remaining} more — full list:")
+    lines.append(degraded_header)
+    lines.extend(degraded_detail_lines[:degraded_shown])
+    lines.extend(empty_summary_lines)
     lines.append(link)
     return "\n".join(lines)
 
 
-# Telegram caps a message at 4096 characters. Drop highlight lines only; the
-# headline count, per-source lines and link always survive.
+# Telegram caps a message at 4096 characters. Drop highlight lines first, then
+# degraded detail lines (whole lines, from the tail); the headline, the
+# degraded one-line summary, the empty-state summary and the link always
+# survive.
 shown = len(highlight_lines)
-while shown > 0 and len(compose(shown)) > 4096:
-    shown -= 1
-message = compose(shown)
+degraded_shown = len(degraded_detail_lines)
+while (shown > 0 or degraded_shown > 0) and len(compose(shown, degraded_shown)) > 4096:
+    if shown > 0:
+        shown -= 1
+    else:
+        degraded_shown -= 1
+message = compose(shown, degraded_shown)
 if len(message) > 4096:
     # The non-highlight skeleton is far below the limit; this is a defensive
     # guard against a future registry with absurdly long source names.
     fail(f"message skeleton is {len(message)} characters, over Telegram's 4096 limit")
 
+degraded_count = len(ordered_degraded) if health_ok else "unknown"
 print(
     f"Reconciliation: date={TARGET} overview_discovered={overview_count} "
-    f"firstSeenAt_filtered={local_count} highlights_shown={shown}",
+    f"firstSeenAt_filtered={local_count} highlights_shown={shown} "
+    f"degraded_count={degraded_count} "
+    f"health_fetch={'ok' if health_ok else 'unreachable'}",
     file=sys.stderr,
 )
 if overview_count != local_count:
@@ -266,6 +413,7 @@ if [[ -z "$TG_TOKEN" || -z "$TG_CHAT" ]]; then
 fi
 
 if ! response=$(curl -fsS --max-time 20 \
+  --retry 3 --retry-all-errors --retry-delay 2 \
   "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" \
   --data-urlencode "chat_id=${TG_CHAT}" \
   --data-urlencode "text@${MESSAGE_FILE}" 2>/dev/null); then

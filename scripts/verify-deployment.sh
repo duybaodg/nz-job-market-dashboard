@@ -822,12 +822,26 @@ highlights = sum(1 for line in stdout.splitlines() if line.startswith("• "))
 if highlights > 8:
     problems.append("more than 8 highlight lines")
 
+# Round 29: the digest must always render the degraded crawl-links section
+# (even on a zero-job day) and report the health fetch + degraded count in the
+# reconciliation line. The section marker also appears in the honest
+# unreachable fallback, so a down health endpoint still satisfies this shape.
+if "Degraded crawl links" not in stdout:
+    problems.append("dry-run output is missing the Degraded crawl links section marker")
+degraded_match = re.search(r"degraded_count=(\d+|unknown)", combined)
+if not degraded_match:
+    problems.append("dry-run output is missing degraded_count=")
+health_fetch_match = re.search(r"health_fetch=(ok|unreachable)", combined)
+if not health_fetch_match:
+    problems.append("dry-run output is missing health_fetch=")
+
 if problems:
     print("; ".join(problems))
     raise SystemExit(1)
 
-print("OK (date=%s, overview=%s, firstSeenAt=%s, highlights=%d, quiet=%s)" % (
+print("OK (date=%s, overview=%s, firstSeenAt=%s, highlights=%d, degraded=%s, health_fetch=%s, quiet=%s)" % (
     target, overview_count, filtered_match.group(1), highlights,
+    degraded_match.group(1), health_fetch_match.group(1),
     "yes" if headline_count == 0 else "no"))
 PY
 ); then
