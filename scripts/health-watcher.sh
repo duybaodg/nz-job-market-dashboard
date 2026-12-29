@@ -68,7 +68,7 @@ print("\n".join(lines))
 $summary"
   elif ! diff -q <(echo "$summary") "$CACHE" >/dev/null 2>&1; then
     ALERT="NZ Jobs crawler health CHANGED:
-$(diff <(echo "$summary") "$CACHE" | grep -e '^[<>]' | sed -e 's/^</NOW: /' -e 's/^>/WAS: /')
+$(diff <(echo "$summary") "$CACHE" | grep -e '^[<>]' | sed -e 's/^</NOW: /' -e 's/^>/WAS: /' || true)
 
 (full state in dashboard /health page)"
   fi
