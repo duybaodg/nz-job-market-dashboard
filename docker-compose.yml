@@ -55,6 +55,7 @@ services:
       - "5050:8080"
     networks:
       - nzjm
+      - firecrawl-link
     depends_on:
       postgres:
         condition: service_healthy
@@ -105,6 +106,7 @@ services:
       CRAWLER_POLL_SECONDS: ${CRAWLER_POLL_SECONDS:-60}
     networks:
       - nzjm
+      - firecrawl-link
     depends_on:
       postgres:
         condition: service_healthy
@@ -117,3 +119,7 @@ networks:
     ipam:
       config:
         - subnet: 172.30.0.0/24
+  # Shared LAN-only bridge to the self-hosted Firecrawl stack (alias
+  # firecrawl-api). External so both compose projects attach to the same one.
+  firecrawl-link:
+    external: true
